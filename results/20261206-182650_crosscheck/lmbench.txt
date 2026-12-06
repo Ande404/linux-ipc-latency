@@ -1,0 +1,15 @@
+AF_UNIX sock stream latency: 5.2282 microseconds
+Pipe latency: 2.9446 microseconds
+TCP latency using 127.0.0.1: 7.6748 microseconds
+AF_UNIX sock stream latency: 5.0510 microseconds
+Pipe latency: 2.9188 microseconds
+TCP latency using 127.0.0.1: 7.6671 microseconds
+AF_UNIX sock stream latency: 5.2490 microseconds
+Pipe latency: 2.9457 microseconds
+TCP latency using 127.0.0.1: 7.6554 microseconds
+AF_UNIX sock stream latency: 5.0281 microseconds
+Pipe latency: 2.9479 microseconds
+TCP latency using 127.0.0.1: 7.6545 microseconds
+AF_UNIX sock stream latency: 5.2222 microseconds
+Pipe latency: 2.9356 microseconds
+TCP latency using 127.0.0.1: 7.7149 microseconds

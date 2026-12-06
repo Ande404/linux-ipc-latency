@@ -1,0 +1,5 @@
+transport,wake_mode,payload_bytes,placement,rep,samples,min_ns,p50_ns,p90_ns,p99_ns,p999_ns,p9999_ns,max_ns,p50_cycles,p99_cycles,virtualization
+shm,futex,64,samecpu,1,20000,14540.5,17264.5,17824.5,18447.0,20438.0,24609.0,25543.5,65186,69651,none
+shm,futex,64,cross,1,20000,11492.0,12749.0,13232.0,13747.5,24939.5,25471.5,25563.5,48137,51907,none
+uds,na,64,samecpu,1,20000,32356.0,35597.5,36459.5,37511.5,39877.0,46502.5,62552.0,134414,141641,none
+shm,busypoll,64,cross,1,20000,125.5,167.0,200.5,234.5,256.5,288.0,2115.5,631,885,none

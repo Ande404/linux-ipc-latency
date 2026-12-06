@@ -33,6 +33,8 @@ All the numbers are in
 | `plot.py` | Makes the figures. |
 | `results/20261023-172727_mitigations-auto_isolated/` | **Main dataset** (default security mitigations). |
 | `results/20261023-174843_mitigations-off_isolated/` | Same machine, booted with `mitigations=off`. |
+| `results/20261206-182650_crosscheck/` | Check against lmbench and `perf bench`, plus system calls counted from outside the process. Its README has the results. |
+| `crosscheck.sh`, `crosscheck_summary.py` | Run and summarise that check. |
 | `results/test-vm-not-for-reporting/` | Debugging runs on a cloud VM. **Do not report these.** |
 | `docs/` | Reference papers. They are third-party; remove them before making this repo public. |
 

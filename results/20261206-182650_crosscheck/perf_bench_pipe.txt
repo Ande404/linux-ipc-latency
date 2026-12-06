@@ -1,0 +1,35 @@
+# Running 'sched/pipe' benchmark:
+# Executed 200000 pipe operations between two processes
+
+     Total time: 0.591 [sec]
+
+       2.959750 usecs/op
+         337866 ops/sec
+# Running 'sched/pipe' benchmark:
+# Executed 200000 pipe operations between two processes
+
+     Total time: 0.585 [sec]
+
+       2.926635 usecs/op
+         341689 ops/sec
+# Running 'sched/pipe' benchmark:
+# Executed 200000 pipe operations between two processes
+
+     Total time: 0.583 [sec]
+
+       2.917615 usecs/op
+         342745 ops/sec
+# Running 'sched/pipe' benchmark:
+# Executed 200000 pipe operations between two processes
+
+     Total time: 0.588 [sec]
+
+       2.940670 usecs/op
+         340058 ops/sec
+# Running 'sched/pipe' benchmark:
+# Executed 200000 pipe operations between two processes
+
+     Total time: 0.587 [sec]
+
+       2.936080 usecs/op
+         340590 ops/sec

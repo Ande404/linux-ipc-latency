@@ -565,3 +565,24 @@ strace -f -c ./ipcbench -t uds -s 64 -p cross -n 1000 -o /tmp/s  # syscall mix (
 perf stat -e context-switches,cpu-migrations ./ipcbench -t shm -w futex -s 64 -p samecpu -o /tmp/p
 objdump -d --no-show-raw-insn ipcbench | less                   # the timed loop, see Makefile
 ```
+
+### Cross-check against established tools
+
+`crosscheck.sh` runs lmbench (`lat_unix`, `lat_tcp`, `lat_pipe`) and `perf bench sched
+pipe` beside ipcbench on the same isolated CPU. It also counts system calls per
+round trip from outside the process, with kernel tracepoints (`perf stat`) and
+`strace -c`.
+
+```sh
+sudo LMBENCH_BIN=/path/to/lmbench/bin/x86_64-linux-gnu ./crosscheck.sh   # after the isolation reboot
+python3 crosscheck_summary.py results/<run>_crosscheck
+```
+
+The 2026-12-06 run on m5zn.metal is in
+[`results/20261206-182650_crosscheck/`](results/20261206-182650_crosscheck/README.md).
+
+- **Latency.** ipcbench's mean same-CPU round trip was 5–7% below lmbench's for
+  Unix sockets and TCP.
+- **System calls.** The tracepoint counts matched ipcbench's own counts in all 11
+  configurations.
+- **Reproducibility.** The October same-CPU medians reproduced within 2%.
