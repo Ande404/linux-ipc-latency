@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/banner.png" alt="advanced-os-ipc-benchmark: Measure. Compare. Understand." width="100%">
+  <img src="assets/banner.png" alt="linux-ipc-latency: Measure. Compare. Understand." width="100%">
 </p>
 
 # ipcbench: IPC latency on Linux, measured on bare metal
 
-[![build](https://github.com/Ande404/advanced-os-ipc-benchmark/actions/workflows/build.yml/badge.svg)](https://github.com/Ande404/advanced-os-ipc-benchmark/actions/workflows/build.yml)
+[![build](https://github.com/Ande404/linux-ipc-latency/actions/workflows/build.yml/badge.svg)](https://github.com/Ande404/linux-ipc-latency/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 How long does it take one Linux process to pass a message to another? `ipcbench`
@@ -133,12 +133,12 @@ machine), `plots/` and logs. [Output](#output) describes every file and column.
 
 The per-sample CSVs (100,000 rows per run, about 890 MB in all) are not in git. They
 are attached to the release
-[`data-2026-10-23`](https://github.com/Ande404/advanced-os-ipc-benchmark/releases/tag/data-2026-10-23),
+[`data-2026-10-23`](https://github.com/Ande404/linux-ipc-latency/releases/tag/data-2026-10-23),
 with checksums. You only need them for the CDF plot or new analysis of individual
 samples. From the repository root:
 
 ```sh
-gh release download data-2026-10-23 --repo Ande404/advanced-os-ipc-benchmark
+gh release download data-2026-10-23 --repo Ande404/linux-ipc-latency
 shasum -a 256 -c SHA256SUMS
 for f in raw-*.tar.xz; do tar xJf "$f"; done    # restores results/*/raw/
 ```
