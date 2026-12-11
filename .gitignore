@@ -8,7 +8,7 @@
 # Python
 __pycache__/
 
-# Per-sample CSVs (~890 MB): published as release assets instead (see START_HERE.md)
+# Per-sample CSVs (~890 MB): published as release assets instead (see README, "Raw samples")
 results/**/raw/
 # The release archives themselves, once downloaded
 /raw-*.tar.xz
