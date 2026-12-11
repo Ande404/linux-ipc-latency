@@ -13,3 +13,6 @@ results/**/raw/
 # The release archives themselves, once downloaded
 /raw-*.tar.xz
 /SHA256SUMS
+
+# Local course material (papers, slides, report drafts): not published
+/docs/

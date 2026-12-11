@@ -1,23 +1,114 @@
-# ipcbench: IPC round-trip latency on Linux
+<p align="center">
+  <img src="assets/banner.png" alt="advanced-os-ipc-benchmark: Measure. Compare. Understand." width="100%">
+</p>
 
-> New to the project? Read [START_HERE.md](START_HERE.md) first: the results in four
-> lines, what's where, and how to get the raw samples.
+# ipcbench: IPC latency on Linux, measured on bare metal
 
-Measures the latency of passing a message between two **processes** on one Linux
-machine. It compares three transports: TCP over loopback, a Unix-domain stream
-socket, and a shared-memory ring buffer. The ring wakes its receiver either with a
-futex or by busy-polling. Each transport is measured at six payload sizes and three
-CPU placements.
+[![build](https://github.com/Ande404/advanced-os-ipc-benchmark/actions/workflows/build.yml/badge.svg)](https://github.com/Ande404/advanced-os-ipc-benchmark/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-It was written as evidence for "Microkernels vs. Monolithic Kernels: Has the IPC
-Performance Tradeoff Changed?" (ECE/CIS 578, UM-Dearborn). The numbers have to
-be trustworthy rather than flattering, so most of this file explains what is
-measured, what is assumed, and what would make the numbers wrong.
+How long does it take one Linux process to pass a message to another? `ipcbench`
+measures it for four mechanisms, each of which leaves one more layer of the kernel
+out of the path:
 
-## Contents
+- **TCP over loopback:** the full network stack.
+- **Unix-domain socket:** the socket layer, without network protocols.
+- **Shared memory + futex:** the kernel only puts the receiver to sleep and wakes it.
+- **Shared memory + busy-polling:** no kernel at all; the receiver spins on memory.
 
-| File | What it is |
-|---|---|
+Each is measured at six payload sizes (64 B to 64 KiB) and three CPU placements
+(same logical CPU, two SMT siblings of one core, two separate cores).
+
+The question behind it comes from operating-system design. Microkernels such as
+Mach, L4 and seL4 run system services as separate processes, so their performance
+rests on the cost of passing messages between processes. In the early 1990s Mach's
+message passing was slow enough to make microkernels look impractical, and L4 then
+showed that the cost was in Mach's implementation. This harness asks what the same
+operation costs on a modern Linux kernel and modern hardware, in the same units
+those papers used.
+
+It is the Linux measurement part of a group research project, "Microkernels vs.
+Monolithic Kernels: Has the IPC Performance Tradeoff Changed?" (ECE/CIS 578,
+Advanced Operating Systems, University of Michigan–Dearborn). The Mach, L4 and seL4
+figures it is compared with come from the published papers, not from this
+repository.
+
+## Results
+
+Measured on an AWS `m5zn.metal` instance (bare-metal Intel Xeon, Cascade Lake,
+fixed at 3.78 GHz, Linux 6.18) with the benchmark CPUs isolated from the rest of
+the system. Every number is the median of 5 separate runs of 100,000 round trips.
+Latency is one-way, computed as round-trip time ÷ 2.
+
+![Median one-way latency against payload size, for each mechanism and CPU placement](results/20261023-172727_mitigations-auto_isolated/plots/latency_vs_payload.png)
+
+**A 64-byte message, median one-way latency:**
+
+| Mechanism | Same CPU | SMT siblings | Separate cores |
+| --- | ---: | ---: | ---: |
+| TCP loopback | 3,662 ns | 5,341 ns | 5,746 ns |
+| Unix socket | 2,312 ns | 2,683 ns | 2,806 ns |
+| Shared memory + futex | 1,278 ns | 2,352 ns | 2,770 ns |
+| Shared memory + busy-poll | not run[^spin] | **32 ns** | **162 ns** |
+
+[^spin]: A spinning receiver never gives up the CPU, so on a single CPU its peer
+    only runs when the scheduler preempts it. That would measure the time slice,
+    not IPC, so `ipcbench` refuses the combination.
+
+What the data shows:
+
+- **Without the kernel vs through it.** Leaving the kernel out costs 32–162 ns
+  (119–612 cycles). Every path through the kernel costs 1.3–5.7 µs (4,800–21,700
+  cycles). Across cores, busy-polling is about 35× faster than TCP.
+- **The cheapest kernel path** is a futex hand-off on one CPU: 1,278 ns, or about
+  4,800 cycles. For comparison, L4-family kernels pass a message in a few hundred
+  cycles (seL4: about 300 on a 2013 Intel Core i7), and Mach needed several
+  thousand.
+- **More cores don't help kernel IPC.** A futex hand-off takes 1.3 µs on one CPU and
+  2.8 µs across cores, because the other core has to be signalled and woken first.
+- **Security mitigations cost 10–14% of same-CPU kernel IPC.** Booting the same
+  machine with `mitigations=off` made TCP, Unix sockets and futex 10–14% faster
+  (futex: 1,278 → 1,142 ns). Busy-polling, which never enters the kernel, stayed at
+  32 ns.
+- **The results are stable.** For every kernel path and payload size, the five runs'
+  medians differ by under 5% (typically about 1%). A re-run of the same-CPU cases on
+  a fresh instance six weeks later matched within 2%.
+
+All numbers are in
+[`results/20261023-172727_mitigations-auto_isolated/summary.csv`](results/20261023-172727_mitigations-auto_isolated/summary.csv)
+and, for the mitigations comparison,
+[`results/20261023-174843_mitigations-off_isolated/summary.csv`](results/20261023-174843_mitigations-off_isolated/summary.csv).
+
+### How far to trust them
+
+The harness was checked against tools that share none of its code, on the same kind
+of machine (details in [Cross-check against established tools](#cross-check-against-established-tools)):
+
+- **Latency.** On the same CPU, its average round trip is within 5–7% of lmbench's
+  `lat_unix` and `lat_tcp`, and it is the lower of the two, so it adds no hidden
+  cost.
+- **System calls.** The kernel's own tracepoints, counted with `perf stat` from
+  outside the process, match the per-round-trip counts `ipcbench` reports in all 11
+  configurations.
+- **Correctness.** Before any timing, every configuration runs with `--verify`, which
+  compares every byte of every echoed message. CI repeats it for a subset of
+  configurations on every push.
+
+Most of the rest of this file explains what is measured, what is assumed, and what
+would make the numbers wrong.
+
+## How this was built
+
+I designed the experiment and the checks described here. I also ran the bare-metal
+measurements on AWS and analysed the results. The code (the C harness and the
+scripts) was written with an AI coding assistant, working to that design, and I am
+reviewing it by hand. Because of that, its results were cross-checked against
+independent tools (above) before any number was reported.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
 | `main.c` | command line, process setup, **the measurement loop** (`client_loop`), statistics, output |
 | `sock.c` | TCP-loopback and Unix-socket transports (short-read handling, `TCP_NODELAY`) |
 | `shm.c` | shared-memory SPSC ring, futex and busy-poll wakeup; **memory-ordering argument at the top** |
@@ -28,6 +119,38 @@ measured, what is assumed, and what would make the numbers wrong.
 | `Makefile` | build; its header explains what `-O2` can and cannot do to the loop |
 | `run_all.sh` | environment capture, precondition checks, correctness pass, full sweep |
 | `plot.py` | the three figures |
+| `crosscheck.sh`, `crosscheck_summary.py` | the cross-check against lmbench, `perf bench` and external system-call counts |
+| `results/20261023-172727_mitigations-auto_isolated/` | **main dataset** (default security mitigations) |
+| `results/20261023-174843_mitigations-off_isolated/` | same machine, booted with `mitigations=off` |
+| `results/20261206-182650_crosscheck/` | the cross-check run; its README explains every number |
+| `results/test-vm-not-for-reporting/` | debugging runs on a cloud VM, kept because they show the VM penalty. **Not reportable.** |
+
+Each results folder contains `summary.csv` (percentiles per run), `run_meta.csv`
+(CPUs, clock speeds and system calls per run), `env.txt` (everything about the
+machine), `plots/` and logs. [Output](#output) describes every file and column.
+
+### Raw samples
+
+The per-sample CSVs (100,000 rows per run, about 890 MB in all) are not in git. They
+are attached to the release
+[`data-2026-10-23`](https://github.com/Ande404/advanced-os-ipc-benchmark/releases/tag/data-2026-10-23),
+with checksums. You only need them for the CDF plot or new analysis of individual
+samples. From the repository root:
+
+```sh
+gh release download data-2026-10-23 --repo Ande404/advanced-os-ipc-benchmark
+shasum -a 256 -c SHA256SUMS
+for f in raw-*.tar.xz; do tar xJf "$f"; done    # restores results/*/raw/
+```
+
+### Rules for quoting the numbers
+
+- **Latency is one-way, computed as round-trip time ÷ 2.** Each figure is the median
+  across 5 separate runs of 100,000 round trips.
+- **p99 and above are percentiles of RTT/2.** Don't call them "one-way p99"; see
+  [Assumptions](#assumptions).
+- **Only the two bare-metal folders are reportable.**
+- **Take L4 and Mach figures from their papers.** Nothing here measured them.
 
 ## Build and run
 
@@ -77,6 +200,8 @@ A full sweep is 66 configurations × 5 repetitions = 330 runs. It takes roughly
 - **Boot parameters need a reboot, and a `.metal` reboot takes several minutes.**
   These instances are also large and bill by the hour, so plan the steps before
   starting and stop the instance when done.
+- **Time and cost.** On `m5zn.metal` the whole procedure, including two slow
+  reboots, took about 45 minutes and cost about $3.
 - **Sequence:**
   1. Boot with defaults and run `./ipcbench --topo` to get the CPUs to isolate.
   2. Set the isolation parameters and reboot. Run the baseline sweep.
@@ -179,8 +304,7 @@ The clock's own cost is measured, not subtracted:
   just before each run.
 
 Each RTT contains about one clock read's worth of overhead, so each RTT/2 contains
-about half of one. State that figure in the paper next to any number below about
-1 µs.
+about half of one. Quote that figure next to any number below about 1 µs.
 
 On arm64, the clock's real resolution is the generic-timer frequency, which
 `timer_overhead.txt` reports as `counter_hz`. `clock_getres()` hides this.

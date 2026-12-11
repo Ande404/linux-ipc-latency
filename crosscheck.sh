@@ -44,7 +44,7 @@ sleep 15
 # ---- 1. latency next to established tools (same CPU, so placement is identical) ----
 for r in $(seq 1 "$REPS"); do
     for spec in "uds" "tcp" "shm -w futex"; do
-        ./ipcbench -t $spec -s 64 -p samecpu -r "$r" -o "$OUT/ipcbench" > /dev/null 2>> "$OUT/errors.log"
+        ./ipcbench -t $spec -s 64 -p samecpu -r "$r" -o "$OUT/ipcbench" > /dev/null 2>> "$OUT/progress.log"
     done
     taskset -c "$CPU" "$LM/lat_unix" -m 64 2>> "$OUT/lmbench.txt"
     taskset -c "$CPU" "$LM/lat_pipe" 2>> "$OUT/lmbench.txt"
@@ -62,12 +62,12 @@ for c in $CONFIGS; do
     case $t in shm-*) args="-t shm -w ${t#shm-}";; *) args="-t $t";; esac
     perf stat -x, -e raw_syscalls:sys_enter,syscalls:sys_enter_futex \
         -o "$OUT/perfstat_${t}_${p}.csv" -- \
-        ./ipcbench $args -s 64 -p "$p" -n 100000 -o "$OUT/perfstat_runs" > /dev/null 2>> "$OUT/errors.log"
+        ./ipcbench $args -s 64 -p "$p" -n 100000 -o "$OUT/perfstat_runs" > /dev/null 2>> "$OUT/progress.log"
 done
 for c in "shm-futex:samecpu" "shm-futex:cross" "uds:samecpu" "shm-busypoll:cross"; do
     t=${c%%:*}; p=${c##*:}
     case $t in shm-*) args="-t shm -w ${t#shm-}";; *) args="-t $t";; esac
     strace -f -c -o "$OUT/strace_${t}_${p}.txt" \
-        ./ipcbench $args -s 64 -p "$p" -n 20000 -o "$OUT/strace_runs" > /dev/null 2>> "$OUT/errors.log"
+        ./ipcbench $args -s 64 -p "$p" -n 20000 -o "$OUT/strace_runs" > /dev/null 2>> "$OUT/progress.log"
 done
 echo "done: $OUT"

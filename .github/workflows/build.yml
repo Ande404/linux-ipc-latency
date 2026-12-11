@@ -1,0 +1,41 @@
+# Build with warnings as errors, then run the byte-for-byte correctness check.
+# GitHub runners are VMs, so ipcbench flags every run as not reportable; this job
+# checks that the code builds and moves data correctly, not how fast it is.
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (-Werror)
+        run: make CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror"
+
+      - name: Topology and virtualization report
+        run: |
+          ./ipcbench --topo
+          ./ipcbench --virt || true
+
+      - name: Correctness check (--verify)
+        run: |
+          for spec in "tcp" "uds" "shm -w futex"; do
+            for size in 64 65536; do
+              ./ipcbench -t $spec -s $size -p samecpu --verify
+            done
+          done
+          ./ipcbench -t shm -w busypoll -s 64 -p cross --verify
+
+      - name: Scripts parse
+        run: |
+          bash -n run_all.sh
+          bash -n crosscheck.sh
+          python3 -m py_compile plot.py crosscheck_summary.py
